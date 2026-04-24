@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>오늘 뭐 먹지? 🍽️</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;700;900&display=swap" rel="stylesheet">
+  <style>
+    * { font-family: 'Noto Sans KR', sans-serif; }
+
+    body {
+      background: linear-gradient(160deg, #fff7ed 0%, #fdf2f8 50%, #f5f3ff 100%);
+      min-height: 100vh;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-12px) rotate(3deg); }
+    }
+    @keyframes card-in {
+      from { opacity: 0; transform: translateY(40px) scale(0.92); }
+      to   { opacity: 1; transform: translateY(0)   scale(1); }
+    }
+    @keyframes dot-bounce {
+      0%, 100% { transform: translateY(0);    opacity: 0.35; }
+      50%       { transform: translateY(-14px); opacity: 1; }
+    }
+    @keyframes shimmer {
+      0%   { background-position: -400px 0; }
+      100% { background-position:  400px 0; }
+    }
+    @keyframes pop {
+      0%   { transform: scale(1); }
+      40%  { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .float-anim   { animation: float 3.2s ease-in-out infinite; }
+    .card-anim    { animation: card-in 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
+    .pop-anim     { animation: pop 0.35s ease-out; }
+    .fade-up      { animation: fadeUp 0.4s ease-out forwards; }
+
+    .dot { animation: dot-bounce 0.9s ease-in-out infinite; }
+    .dot:nth-child(2) { animation-delay: 0.15s; }
+    .dot:nth-child(3) { animation-delay: 0.30s; }
+
+    .shimmer-bg {
+      background: linear-gradient(90deg, #f3f3f3 25%, #e8e8e8 50%, #f3f3f3 75%);
+      background-size: 400px 100%;
+      animation: shimmer 1.2s infinite;
+    }
+
+    .main-btn {
+      background: linear-gradient(135deg, #f97316 0%, #ec4899 100%);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+    }
+    .main-btn:hover  { transform: translateY(-3px); box-shadow: 0 14px 36px rgba(249,115,22,.38); filter: brightness(1.05); }
+    .main-btn:active { transform: translateY(0) scale(0.96); box-shadow: none; }
+    .main-btn:disabled { filter: grayscale(0.4) brightness(0.9); cursor: not-allowed; transform: none; box-shadow: none; }
+
+    .again-btn {
+      background: linear-gradient(135deg, #f97316 0%, #ec4899 100%);
+      transition: transform 0.18s, box-shadow 0.18s;
+    }
+    .again-btn:hover  { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(249,115,22,.35); }
+    .again-btn:active { transform: scale(0.96); }
+
+    .share-btn {
+      transition: transform 0.18s, box-shadow 0.18s;
+    }
+    .share-btn:hover  { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.10); }
+    .share-btn:active { transform: scale(0.96); }
+
+    .card-top-bar { height: 6px; border-radius: 0; }
+
+    .tag {
+      background: rgba(0,0,0,.045);
+      color: #6b7280;
+      transition: background 0.15s;
+    }
+    .tag:hover { background: rgba(0,0,0,.08); }
+
+    .stat-box {
+      background: rgba(0,0,0,.025);
+      border-radius: 14px;
+      padding: 10px 6px;
+    }
+
+    .toast {
+      transition: opacity 0.3s, transform 0.3s;
+    }
+    .toast.hidden { opacity: 0; pointer-events: none; transform: translateY(6px); }
+    .toast.show   { opacity: 1; transform: translateY(0); }
+
+    .bg-deco {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(70px);
+      opacity: 0.25;
+      pointer-events: none;
+      z-index: 0;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Decorative background blobs -->
+  <div class="bg-deco w-72 h-72 bg-orange-300 top-[-60px] right-[-60px]"></div>
+  <div class="bg-deco w-64 h-64 bg-pink-300 bottom-[80px] left-[-80px]"></div>
+  <div class="bg-deco w-48 h-48 bg-violet-300 bottom-[-40px] right-[20px]"></div>
+
+  <div class="relative z-10 max-w-md mx-auto px-5 py-12 flex flex-col min-h-screen">
+
+    <!-- ── Header ── -->
+    <header class="text-center mb-10 fade-up">
+      <div id="headerEmoji" class="text-7xl mb-4 float-anim inline-block">🍽️</div>
+      <h1 class="text-[2.4rem] font-black text-gray-800 tracking-tight leading-tight">오늘 뭐 먹지?</h1>
+      <p class="text-gray-400 mt-2 text-sm font-medium tracking-wide">결정 장애 해방 프로젝트 ✨</p>
+    </header>
+
+    <!-- ── Pick Button ── -->
+    <section id="pickSection" class="text-center mb-8 fade-up" style="animation-delay:.1s">
+      <button id="pickBtn" onclick="pickFood()"
+        class="main-btn text-white font-bold text-xl px-8 py-5 rounded-2xl shadow-lg w-full min-h-[62px]">
+        🎲 &nbsp;오늘의 메뉴 뽑기
+      </button>
+    </section>
+
+    <!-- ── Loading ── -->
+    <section id="loadingSection" class="hidden text-center py-14">
+      <div class="flex justify-center gap-3 mb-5">
+        <div class="dot w-4 h-4 rounded-full bg-orange-400"></div>
+        <div class="dot w-4 h-4 rounded-full bg-pink-400"></div>
+        <div class="dot w-4 h-4 rounded-full bg-violet-400"></div>
+      </div>
+      <p class="text-gray-400 text-sm font-medium">오늘의 메뉴를 고르는 중<span id="ellipsis">...</span></p>
+    </section>
+
+    <!-- ── Result Card ── -->
+    <section id="resultSection" class="hidden flex-1">
+
+      <div id="foodCard" class="bg-white rounded-3xl shadow-xl overflow-hidden mb-5">
+
+        <!-- Color top bar -->
+        <div id="cardBar" class="card-top-bar"></div>
+
+        <div class="p-7">
+
+          <!-- Category + Mood -->
+          <div class="flex items-center gap-2 mb-6">
+            <span id="catBadge" class="text-xs font-bold px-3 py-1.5 rounded-full"></span>
+            <span class="text-gray-200">|</span>
+            <span id="moodText" class="text-xs text-gray-400 font-medium"></span>
+          </div>
+
+          <!-- Emoji + Name -->
+          <div class="text-center mb-6">
+            <div id="foodEmoji" class="text-[86px] leading-none mb-4 float-anim inline-block"></div>
+            <h2 id="foodName" class="text-3xl font-black text-gray-800 tracking-tight mb-3"></h2>
+            <p id="foodDesc" class="text-gray-400 text-sm leading-relaxed max-w-xs mx-auto"></p>
+          </div>
+
+          <!-- Tags -->
+          <div id="tagWrap" class="flex flex-wrap gap-2 justify-center mb-6"></div>
+
+          <hr class="border-gray-100 mb-5">
+
+          <!-- Stats -->
+          <div class="grid grid-cols-3 gap-2 text-center">
+            <div class="stat-box">
+              <div id="priceVal" class="text-base font-black text-gray-700"></div>
+              <div class="text-[11px] text-gray-400 mt-1 font-medium">가격대</div>
+            </div>
+            <div class="stat-box">
+              <div id="timeVal" class="text-base font-black text-gray-700"></div>
+              <div class="text-[11px] text-gray-400 mt-1 font-medium">준비시간</div>
+            </div>
+            <div class="stat-box">
+              <div id="calVal" class="text-base font-black text-gray-700"></div>
+              <div class="text-[11px] text-gray-400 mt-1 font-medium">칼로리</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex gap-3">
+        <button onclick="pickFood()"
+          class="again-btn flex-1 text-white font-bold py-4 rounded-2xl min-h-[52px] flex items-center justify-center gap-2 text-[15px]">
+          <i class="fa-solid fa-shuffle text-sm"></i> 다시 뽑기
+        </button>
+        <button onclick="shareResult()"
+          class="share-btn bg-white text-gray-500 font-bold py-4 px-5 rounded-2xl shadow-md min-h-[52px] text-[15px]">
+          <i class="fa-solid fa-share-nodes"></i>
+        </button>
+      </div>
+
+      <!-- Toast -->
+      <div id="toast" class="toast hidden mt-4 text-center">
+        <span class="bg-gray-800 text-white text-sm px-5 py-2.5 rounded-full inline-block shadow-lg">
+          📋 클립보드에 복사됐어요!
+        </span>
+      </div>
+
+    </section>
+
+    <!-- ── Footer ── -->
+    <footer class="text-center mt-10 pb-4">
+      <p class="text-gray-300 text-xs tracking-wide">오늘도 맛있게 드세요 🙏</p>
+    </footer>
+
+  </div>
+
+  <script>
+    const CONFIG = { loadingMs: 1400 };
+
+    const foods = [
+      {
+        name: "김치찌개",      emoji: "🍲",
+        desc: "뜨끈하고 얼큰한 국민 찌개. 밥 한 공기 뚝딱 비우게 만드는 마성의 메뉴.",
+        category: "한식",      mood: "든든하고 따뜻하게",
+        tags: ["얼큰", "밥도둑", "국민메뉴"],
+        price: "₩7~10K",      time: "15분",   cal: "~350kcal",
+        bar: "linear-gradient(90deg,#f87171,#fb923c)",
+        badge: "bg-red-100 text-red-600",
+      },
+      {
+        name: "삼겹살",        emoji: "🥓",
+        desc: "불판 위에서 지글지글. 상추에 싸먹는 그 순간이 인생의 낙.",
+        category: "한식",      mood: "오늘은 좀 화끈하게",
+        tags: ["구이", "소주한잔", "회식느낌"],
+        price: "₩15~20K",     time: "즉시",   cal: "~600kcal",
+        bar: "linear-gradient(90deg,#fbbf24,#f87171)",
+        badge: "bg-amber-100 text-amber-600",
+      },
+      {
+        name: "짜장면",        emoji: "🍜",
+        desc: "검은 소스가 면을 코팅하는 그 비주얼. 비 오는 날엔 국룰.",
+        category: "중식",      mood: "간편하고 빠르게",
+        tags: ["배달가능", "비오는날", "단짠"],
+        price: "₩7~9K",       time: "30분",   cal: "~550kcal",
+        bar: "linear-gradient(90deg,#78716c,#a8a29e)",
+        badge: "bg-stone-100 text-stone-600",
+      },
+      {
+        name: "초밥",          emoji: "🍣",
+        desc: "신선한 생선이 밥 위에서 입 안에 녹아드는 느낌. 오늘은 나를 대접하자.",
+        category: "일식",      mood: "오늘은 좀 특별하게",
+        tags: ["신선함", "자기보상", "데이트"],
+        price: "₩15~30K",     time: "즉시",   cal: "~400kcal",
+        bar: "linear-gradient(90deg,#f472b6,#fb7185)",
+        badge: "bg-pink-100 text-pink-600",
+      },
+      {
+        name: "파스타",        emoji: "🍝",
+        desc: "알리오에 올리오부터 크림까지. 어떤 소스든 면발과 만나면 완벽해진다.",
+        category: "양식",      mood: "분위기 있게",
+        tags: ["카페느낌", "인스타감성", "데이트"],
+        price: "₩12~18K",     time: "20분",   cal: "~500kcal",
+        bar: "linear-gradient(90deg,#facc15,#fb923c)",
+        badge: "bg-yellow-100 text-yellow-600",
+      },
+      {
+        name: "라멘",          emoji: "🍥",
+        desc: "진한 육수에 탱탱한 면발. 숙취 해소부터 소울 푸드까지 전부 해결.",
+        category: "일식",      mood: "깊고 진하게",
+        tags: ["진한국물", "면스타그램", "혼밥OK"],
+        price: "₩10~15K",     time: "즉시",   cal: "~650kcal",
+        bar: "linear-gradient(90deg,#fb923c,#fbbf24)",
+        badge: "bg-orange-100 text-orange-600",
+      },
+      {
+        name: "버거",          emoji: "🍔",
+        desc: "두 손으로 잡고 한 입 크게 베어무는 쾌감. 감자튀김은 당연히 추가.",
+        category: "패스트푸드", mood: "가볍고 빠르게",
+        tags: ["간편함", "세트메뉴", "혼밥OK"],
+        price: "₩8~14K",      time: "즉시",   cal: "~700kcal",
+        bar: "linear-gradient(90deg,#facc15,#f87171)",
+        badge: "bg-yellow-100 text-yellow-600",
+      },
+      {
+        name: "떡볶이",        emoji: "🌶️",
+        desc: "쫄깃한 떡에 매콤달콤 소스. 길거리에서 서서 먹어도 행복한 국민 간식.",
+        category: "분식",      mood: "매콤하게 스트레스 해소",
+        tags: ["매콤달콤", "길거리음식", "튀김추가"],
+        price: "₩4~7K",       time: "즉시",   cal: "~450kcal",
+        bar: "linear-gradient(90deg,#ef4444,#f472b6)",
+        badge: "bg-red-100 text-red-600",
+      },
+      {
+        name: "치킨",          emoji: "🍗",
+        desc: "바삭한 튀김옷과 촉촉한 속살의 완벽한 조화. 야식 1위는 언제나 치킨.",
+        category: "패스트푸드", mood: "오늘은 좀 신나게",
+        tags: ["맥주안주", "야식", "배달가능"],
+        price: "₩18~25K",     time: "40분",   cal: "~800kcal",
+        bar: "linear-gradient(90deg,#fbbf24,#fde68a)",
+        badge: "bg-amber-100 text-amber-600",
+      },
+      {
+        name: "비빔밥",        emoji: "🥗",
+        desc: "형형색색 나물이 한 그릇에. 고추장과 함께 쓱쓱 비비면 건강한 행복.",
+        category: "한식",      mood: "건강하고 깔끔하게",
+        tags: ["건강식", "균형잡힌", "혼밥OK"],
+        price: "₩8~12K",      time: "10분",   cal: "~500kcal",
+        bar: "linear-gradient(90deg,#4ade80,#34d399)",
+        badge: "bg-green-100 text-green-600",
+      },
+      {
+        name: "샐러드",        emoji: "🥙",
+        desc: "신선한 채소와 단백질의 조화. 오늘만큼은 몸에 좋은 걸 먹어보자.",
+        category: "건강식",    mood: "오늘은 건강하게",
+        tags: ["다이어트", "신선함", "가볍게"],
+        price: "₩9~14K",      time: "즉시",   cal: "~250kcal",
+        bar: "linear-gradient(90deg,#2dd4bf,#4ade80)",
+        badge: "bg-teal-100 text-teal-600",
+      },
+      {
+        name: "마라탕",        emoji: "🫕",
+        desc: "얼얼하고 중독적인 마라 향. 한 번 빠지면 헤어나올 수 없는 마성의 맛.",
+        category: "중식",      mood: "자극적으로",
+        tags: ["중독성", "얼얼함", "인스타감성"],
+        price: "₩12~18K",     time: "20분",   cal: "~600kcal",
+        bar: "linear-gradient(90deg,#dc2626,#f472b6)",
+        badge: "bg-red-100 text-red-600",
+      },
+      {
+        name: "돼지국밥",      emoji: "🍚",
+        desc: "뽀얀 국물에 부드러운 수육. 부산 감성 가득한 진국 한 그릇.",
+        category: "한식",      mood: "진하게 속을 채우고 싶을 때",
+        tags: ["국밥", "해장", "부산감성"],
+        price: "₩8~11K",      time: "즉시",   cal: "~420kcal",
+        bar: "linear-gradient(90deg,#d4a373,#e9c46a)",
+        badge: "bg-amber-100 text-amber-700",
+      },
+      {
+        name: "냉면",          emoji: "🍱",
+        desc: "시원하고 새콤달콤한 국물에 탱탱한 면발. 여름이면 이게 최고야.",
+        category: "한식",      mood: "시원하고 상큼하게",
+        tags: ["여름메뉴", "새콤달콤", "다이어트"],
+        price: "₩9~13K",      time: "즉시",   cal: "~380kcal",
+        bar: "linear-gradient(90deg,#60a5fa,#818cf8)",
+        badge: "bg-blue-100 text-blue-600",
+      },
+      {
+        name: "피자",          emoji: "🍕",
+        desc: "치즈가 쭉 늘어나는 그 순간. 혼자 먹든 같이 먹든 언제나 정답.",
+        category: "양식",      mood: "왁자지껄 신나게",
+        tags: ["치즈폭발", "배달가능", "파티메뉴"],
+        price: "₩18~28K",     time: "35분",   cal: "~700kcal",
+        bar: "linear-gradient(90deg,#f97316,#facc15)",
+        badge: "bg-orange-100 text-orange-600",
+      },
+    ];
+
+    let lastFood = null;
+    let pickCount = 0;
+
+    function pickFood() {
+      const btn = document.getElementById('pickBtn');
+      btn.disabled = true;
+
+      document.getElementById('resultSection').classList.add('hidden');
+      document.getElementById('loadingSection').classList.remove('hidden');
+
+      let pool = foods.filter(f => f !== lastFood);
+      lastFood = pool[Math.floor(Math.random() * pool.length)];
+      pickCount++;
+
+      setTimeout(() => {
+        document.getElementById('loadingSection').classList.add('hidden');
+        render(lastFood);
+        const sec = document.getElementById('resultSection');
+        sec.classList.remove('hidden');
+
+        const card = document.getElementById('foodCard');
+        card.classList.remove('card-anim');
+        void card.offsetWidth;
+        card.classList.add('card-anim');
+
+        btn.disabled = false;
+      }, CONFIG.loadingMs);
+    }
+
+    function render(f) {
+      document.getElementById('foodEmoji').textContent = f.emoji;
+      document.getElementById('foodName').textContent  = f.name;
+      document.getElementById('foodDesc').textContent  = f.desc;
+      document.getElementById('moodText').textContent  = f.mood;
+      document.getElementById('priceVal').textContent  = f.price;
+      document.getElementById('timeVal').textContent   = f.time;
+      document.getElementById('calVal').textContent    = f.cal;
+
+      document.getElementById('cardBar').style.background = f.bar;
+
+      const badge = document.getElementById('catBadge');
+      badge.textContent = f.category;
+      badge.className   = `text-xs font-bold px-3 py-1.5 rounded-full ${f.badge}`;
+
+      document.getElementById('tagWrap').innerHTML = f.tags
+        .map(t => `<span class="tag text-xs px-3 py-1.5 rounded-full font-medium cursor-default">#${t}</span>`)
+        .join('');
+
+      const headerEmoji = document.getElementById('headerEmoji');
+      headerEmoji.textContent = f.emoji;
+      headerEmoji.classList.remove('pop-anim');
+      void headerEmoji.offsetWidth;
+      headerEmoji.classList.add('pop-anim');
+    }
+
+    function shareResult() {
+      if (!lastFood) return;
+      const text = `오늘 뭐 먹지? 🍽️\n→ ${lastFood.emoji} ${lastFood.name}!\n\n"${lastFood.desc}"\n\n#오늘뭐먹지 #결정장애해방`;
+
+      navigator.clipboard?.writeText(text).then(() => {
+        const toast = document.getElementById('toast');
+        toast.classList.remove('hidden');
+        toast.classList.add('show');
+        setTimeout(() => {
+          toast.classList.remove('show');
+          setTimeout(() => toast.classList.add('hidden'), 300);
+        }, 2200);
+      });
+    }
+  </script>
+</body>
+</html>
